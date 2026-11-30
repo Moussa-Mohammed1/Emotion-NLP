@@ -2,7 +2,9 @@ from pathlib import Path
 from datasets import load_dataset
 
 
-def download_emotion_dataset(output_dir: str = "../data/raw") -> None:
+def download_emotion_dataset(
+    output_dir: str = str(Path(__file__).resolve().parents[1] / "data" / "raw"),
+) -> None:
     raw_dir = Path(output_dir)
     raw_dir.mkdir(parents=True, exist_ok=True)
 
