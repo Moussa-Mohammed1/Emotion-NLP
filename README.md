@@ -195,16 +195,17 @@ streamlit run app/streamlit_app.py
 La reproductibilité entre entraînement et inférence est une **exigence du projet**, pas un
 détail :
 
-- **Seeds fixées** : `random`, `numpy`, `tensorflow`, `PYTHONHASHSEED`, et
-  `tf.config.experimental.enable_op_determinism()` quand disponible.
+- **Seeds fixées** : `keras.utils.set_random_seed(SEED)` initialise Python, NumPy et le
+  backend Keras avant la construction de chaque modèle ; le projet utilise Keras 3 avec
+  le backend JAX.
 - **Un seul module de prétraitement** (`src/preprocessing.py`) utilisé par les notebooks,
   l'entraînement et Streamlit. Aucune duplication de la logique de nettoyage.
 - **Tokenizer Keras fitté uniquement sur le train**, puis sauvegardé
   (`tokenizer.json`) et rechargé à l'inférence. Le `vocab_size`, le `max_length` et la
   politique OOV sont stockés dans `preprocessing.json`.
 - **Encoder de labels** sauvegardé (`label_encoder.json`) pour garantir l'ordre des classes.
-- **Même version de TensorFlow** à l'entraînement et à l'inférence (épinglée dans
-  `requirements.txt`).
+- **Même version de Keras et du backend JAX** à l'entraînement et à l'inférence
+  (épinglée dans `requirements.txt`).
 - Les métriques et matrices de confusion sont écrites dans `artifacts/metrics/` pour être
   régénérées et comparées sans ré-entraîner.
 
@@ -282,14 +283,16 @@ padded = pad_sequences(sequences, maxlen=max_length, padding="post", truncating=
 ### Partie 3 — Expérimentation 1 : Keras Embedding
 
 - `Embedding(vocab_size, embedding_dim=100)` sur des séquences de forme
-  `(batch, 50)`, poids initialisés aléatoirement (`uniform` / `normal`).
+  `(batch, 55)` (`vocab_size` vient du tokenizer fitté sur le train), poids initialisés
+  aléatoirement avec une seed fixe. `mask_zero=True` ignore le padding préfixé.
 - **Embedding + SimpleRNN** : `SimpleRNN(64)` → `Dropout(0.5)` → `Dense(6, softmax)`.
 - **Embedding + LSTM** : `LSTM(64)` → `Dropout(0.5)` → `Dense(6, softmax)`.
 - Entraînement : Adam (`lr=1e-3`), `batch_size=64`, jusqu'à 20 epochs,
   `EarlyStopping(monitor="val_loss", patience=3, restore_best_weights=True)` et
-  `ReduceLROnPlateau`.
-- Courbes `loss` / `accuracy` (train vs validation) pour diagnostiquer le
-  surapprentissage ; l'écart train-validation et la stabilité sont documentés.
+  `ReduceLROnPlateau`. Les poids `class_weight` sont calculés sur le train.
+- Courbes `loss` / `accuracy` (train vs validation), époques optimales et écarts
+  train-validation sont sauvegardés par `notebooks/03_keras_baselines.ipynb` dans
+  `artifacts/` pour diagnostiquer le surapprentissage.
 
 ### Partie 4 — Expérimentation 2 : Word2Vec
 
